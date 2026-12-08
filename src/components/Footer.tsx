@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Lock } from 'lucide-react';
+import { Instagram, Lock } from 'lucide-react';
 import { gymConfig } from '../config/gymConfig';
 
 interface FooterProps {
@@ -8,7 +8,7 @@ interface FooterProps {
 
 /**
  * Quiet, uncluttered footer mirroring core site links, exact gym contact details,
- * and a small Admin Login link for gym management.
+ * Instagram profile link, and a small Admin Login link for gym management.
  * Adds bottom padding on mobile so the compact fixed action bar never covers text.
  */
 export function Footer({ onAdminLoginClick }: FooterProps) {
@@ -52,26 +52,38 @@ export function Footer({ onAdminLoginClick }: FooterProps) {
             </div>
           </div>
 
-          <nav
-            aria-label="Footer navigation"
-            className="flex flex-wrap gap-x-6 gap-y-2 text-xs font-medium text-[#A1A1AA]"
-          >
-            {gymConfig.navigation.map((item) => (
+          <div className="flex flex-col items-start gap-4 md:items-end">
+            <nav
+              aria-label="Footer navigation"
+              className="flex flex-wrap gap-x-6 gap-y-2 text-xs font-medium text-[#A1A1AA]"
+            >
+              {gymConfig.navigation.map((item) => (
+                <a
+                  key={item.href}
+                  href={item.href}
+                  className="whitespace-nowrap transition-colors hover:text-[#FAFAFA]"
+                >
+                  {item.label}
+                </a>
+              ))}
               <a
-                key={item.href}
-                href={item.href}
+                href="#feedback"
                 className="whitespace-nowrap transition-colors hover:text-[#FAFAFA]"
               >
-                {item.label}
+                Reviews
               </a>
-            ))}
+            </nav>
+
             <a
-              href="#feedback"
-              className="whitespace-nowrap transition-colors hover:text-[#FAFAFA]"
+              href={gymConfig.contact.instagramUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-[38px] items-center justify-center gap-2 whitespace-nowrap rounded-md border border-[#3F3F46] bg-[#141417] px-3.5 py-2 text-xs font-semibold text-[#FAFAFA] transition-colors hover:border-[#E11D48] hover:bg-[#1B1B20]"
             >
-              Reviews
+              <Instagram className="h-4 w-4 text-[#E11D48]" aria-hidden="true" />
+              <span>Follow on Instagram</span>
             </a>
-          </nav>
+          </div>
         </div>
 
         <div className="mt-10 flex flex-col justify-between gap-3 border-t border-[#1E1E24] pt-6 text-xs text-[#71717A] sm:flex-row sm:items-center">

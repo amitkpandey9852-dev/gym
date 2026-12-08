@@ -6,6 +6,7 @@ import {
   Clock,
   Copy,
   ExternalLink,
+  Instagram,
   MapPin,
   MessageCircle,
   Phone,
@@ -509,11 +510,11 @@ export function TrialAndContactSection({
                 </div>
               </div>
 
-              {/* Direct Call & WhatsApp Buttons */}
-              <div className="mt-6 grid grid-cols-1 gap-3 border-t border-[#27272E] pt-6 sm:grid-cols-2">
+              {/* Direct Call, WhatsApp & Instagram Buttons */}
+              <div className="mt-6 grid grid-cols-1 gap-3 border-t border-[#27272E] pt-6 sm:grid-cols-3">
                 <a
                   href={gymConfig.contact.phoneHref}
-                  className="inline-flex min-h-[46px] items-center justify-center gap-2 whitespace-nowrap rounded-md border border-[#3F3F46] bg-[#1B1B20] px-5 py-3 text-sm font-semibold text-[#FAFAFA] transition-colors hover:border-[#71717A] hover:bg-[#24242B]"
+                  className="inline-flex min-h-[46px] items-center justify-center gap-2 whitespace-nowrap rounded-md border border-[#3F3F46] bg-[#1B1B20] px-4 py-3 text-xs font-semibold text-[#FAFAFA] transition-colors hover:border-[#71717A] hover:bg-[#24242B] sm:text-sm"
                 >
                   <Phone className="h-4 w-4 text-[#E11D48]" aria-hidden="true" />
                   <span className="tabular-nums">
@@ -525,10 +526,20 @@ export function TrialAndContactSection({
                   href={generalWhatsAppUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex min-h-[46px] items-center justify-center gap-2 whitespace-nowrap rounded-md bg-[#E11D48] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#BE123C]"
+                  className="inline-flex min-h-[46px] items-center justify-center gap-2 whitespace-nowrap rounded-md bg-[#E11D48] px-4 py-3 text-xs font-semibold text-white transition-colors hover:bg-[#BE123C] sm:text-sm"
                 >
                   <MessageCircle className="h-4 w-4" aria-hidden="true" />
                   <span>Message on WhatsApp</span>
+                </a>
+
+                <a
+                  href={gymConfig.contact.instagramUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-[46px] items-center justify-center gap-2 whitespace-nowrap rounded-md border border-[#3F3F46] bg-[#1B1B20] px-4 py-3 text-xs font-semibold text-[#FAFAFA] transition-colors hover:border-[#E11D48] hover:bg-[#24242B] sm:text-sm"
+                >
+                  <Instagram className="h-4 w-4 text-[#E11D48]" aria-hidden="true" />
+                  <span>Follow on Instagram</span>
                 </a>
               </div>
             </div>

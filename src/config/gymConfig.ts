@@ -117,6 +117,8 @@ export interface GymConfig {
     logoAlt: string;
   };
   contact: {
+    /** Exact Google Maps place name for the gym. */
+    placeName: string;
     /** 10-digit Indian phone number shown to visitors. */
     phoneDisplay: string;
     /** International E.164 format for `tel:` links. */
@@ -125,11 +127,20 @@ export interface GymConfig {
     whatsappNumber: string;
     /** Default greeting when tapping general WhatsApp buttons. */
     whatsappDefaultMessage: string;
-    /** Search query used by Google Maps Places API and the "Get Directions" button. */
+    /** Official Instagram profile URL. */
+    instagramUrl: string;
+    /** Search query used for map metadata. */
     mapQuery: string;
-    /** Direct Google Maps directions link (works even without an API key). */
+    /** Exact GPS coordinates of the gym. */
+    coordinates: {
+      lat: number;
+      lng: number;
+    };
+    /** Free Google Maps iframe embed URL (no API key required). */
+    googleMapsEmbedUrl: string;
+    /** Direct Google Maps pin & directions link. */
     googleMapsDirectionsUrl: string;
-    /** Optional placeholder for operating days note (e.g., Sunday timing). */
+    /** Operating days note. */
     daysOpenNote: string;
   };
   timings: TimingWindow[];
@@ -212,30 +223,39 @@ export interface GymConfig {
 export const gymConfig: GymConfig = {
   identity: {
     name: 'THE MUSCLE GARAGE',
-    shortLocation: 'Salempur, Surajgarha · Lakhisarai',
-    fullAddress: 'Salempur, Surajgarha, Lakhisarai, Bihar 811106',
+    shortLocation: 'RajaBazar, Surajgarha · Lakhisarai',
+    fullAddress:
+      'Near Cinema Hall, Salempur Road, RajaBazar, Surajgarha, Lakhisarai, Bihar 811106',
     city: 'Lakhisarai',
     state: 'Bihar',
     postalCode: '811106',
     tagline: 'Train Hard in Surajgarha. Simple Plans, Zero Excuses.',
     heroDescription:
-      'Local strength and cardio gym in Salempur, Surajgarha (811106). Straightforward pricing starting at ₹500/month, morning and evening hours, and hands-on floor guidance.',
-    // Sample dark gym backdrop — replace with your own wide gym photo when ready.
-    heroImageUrl: '/src/assets/images/hero_muscle_garage_1796751701120.jpg',
-    heroImageAlt: 'Dark strength training gym interior with power racks and iron weights',
+      'Local strength and cardio gym near Cinema Hall, Salempur Road, RajaBazar, Surajgarha (811106). Straightforward pricing starting at ₹500/month, morning and evening hours, and hands-on floor guidance.',
+    heroImageUrl:
+      '/assets/aistudio/Gemini_Generated_Image_aybt1caybt1caybt_35994dab.png',
+    heroImageAlt: 'The Muscle Garage Gym official emblem logo',
     logoUrl: '/assets/aistudio/Gemini_Generated_Image_aybt1caybt1caybt_35994dab.png',
     logoAlt: 'The Muscle Garage Gym Surajgarha Logo',
   },
 
   contact: {
+    placeName: 'The Muscle Garage Gym',
     phoneDisplay: '9123276303',
     phoneHref: 'tel:+919123276303',
     whatsappNumber: '919123276303',
     whatsappDefaultMessage:
       'Hi The Muscle Garage, I saw your website and would like to know more about joining or booking a free trial.',
-    mapQuery: 'Salempur, Surajgarha, Lakhisarai, Bihar 811106, India',
-    googleMapsDirectionsUrl:
-      'https://www.google.com/maps/search/?api=1&query=Salempur+Surajgarha+Lakhisarai+811106+Bihar',
+    instagramUrl: 'https://www.instagram.com/the_musclegarage_gym03/',
+    mapQuery:
+      'The Muscle Garage Gym, Near Cinema Hall, Salempur Road, RajaBazar, Surajgarha, Lakhisarai, Bihar 811106',
+    coordinates: {
+      lat: 25.2483398,
+      lng: 86.2256767,
+    },
+    googleMapsEmbedUrl:
+      'https://www.google.com/maps?output=embed&q=25.2483398,86.2256767',
+    googleMapsDirectionsUrl: 'https://maps.app.goo.gl/VjskyreviFfWFSFb9',
     daysOpenNote: 'Open Monday – Saturday (Sunday closed)',
   },
 

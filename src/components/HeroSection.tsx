@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowRight, MessageCircle, Phone } from 'lucide-react';
+import { ArrowRight, Instagram, MessageCircle, Phone } from 'lucide-react';
 import { gymConfig } from '../config/gymConfig';
 import { buildWhatsAppUrl, formatInr } from '../utils/enquiry';
 
@@ -8,8 +8,9 @@ interface HeroSectionProps {
 }
 
 /**
- * Full-bleed dark athletic hero anchored on a single primary CTA (Book Free Trial)
- * paired with direct WhatsApp messaging and a factual 4-column essentials strip.
+ * Full-bleed dark athletic hero featuring the centered large gym emblem logo
+ * with a balanced dark gradient scrim, primary Book Free Trial CTA, WhatsApp,
+ * Instagram, Call actions, and a factual 4-column essentials strip.
  */
 export function HeroSection({ onBookTrialClick }: HeroSectionProps) {
   const [heroImgFailed, setHeroImgFailed] = useState(false);
@@ -22,29 +23,34 @@ export function HeroSection({ onBookTrialClick }: HeroSectionProps) {
       id="top"
       className="relative isolate overflow-hidden border-b border-[#27272E] bg-[#0A0A0B]"
     >
-      {/* Background visual with measured contrast scrim */}
-      <div className="absolute inset-0 -z-10">
+      {/* Centered Large Logo Background with balanced dark gradient overlay */}
+      <div className="pointer-events-none absolute inset-0 -z-10 flex items-center justify-center overflow-hidden">
         {!heroImgFailed ? (
           <img
             src={gymConfig.identity.heroImageUrl}
             alt={gymConfig.identity.heroImageAlt}
             referrerPolicy="no-referrer"
             onError={() => setHeroImgFailed(true)}
-            className="h-full w-full object-cover object-center opacity-55"
+            className="h-[88%] max-h-[560px] w-auto max-w-[92%] select-none object-contain object-center opacity-45 sm:h-[94%] sm:max-h-[640px] sm:opacity-50"
           />
         ) : (
           <div
             aria-hidden="true"
-            className="h-full w-full bg-[radial-gradient(ellipse_at_top_right,_rgba(225,29,72,0.16),_transparent_55%),linear-gradient(180deg,#141417_0%,#0A0A0B_100%)]"
+            className="h-full w-full bg-[radial-gradient(ellipse_at_center,_rgba(225,29,72,0.16),_transparent_55%),linear-gradient(180deg,#141417_0%,#0A0A0B_100%)]"
           />
         )}
+        {/* Balanced dark scrims keeping headline & primary CTA razor-sharp */}
         <div
           aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-r from-[#0A0A0B] via-[#0A0A0B]/85 to-[#0A0A0B]/45"
+          className="absolute inset-0 bg-[radial-gradient(circle_at_center,_rgba(10,10,11,0.35)_0%,_rgba(10,10,11,0.82)_65%,_#0A0A0B_100%)]"
         />
         <div
           aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-t from-[#0A0A0B] via-transparent to-[#0A0A0B]/60"
+          className="absolute inset-0 bg-gradient-to-r from-[#0A0A0B]/95 via-[#0A0A0B]/70 to-[#0A0A0B]/45"
+        />
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-gradient-to-t from-[#0A0A0B] via-transparent to-[#0A0A0B]/75"
         />
       </div>
 
@@ -60,20 +66,20 @@ export function HeroSection({ onBookTrialClick }: HeroSectionProps) {
             <span className="tabular-nums">PIN {gymConfig.identity.postalCode}</span>
           </p>
 
-          <h1 className="font-display mt-4 text-[clamp(2.75rem,7vw,4.75rem)] font-bold leading-[0.98] tracking-tight text-[#FAFAFA]">
+          <h1 className="font-display mt-4 text-[clamp(2.75rem,7vw,4.75rem)] font-bold leading-[0.98] tracking-tight text-[#FAFAFA] drop-shadow-[0_2px_12px_rgba(0,0,0,0.75)]">
             {gymConfig.identity.name}
           </h1>
 
-          <p className="mt-4 max-w-xl text-base leading-relaxed text-[#D4D4D8] sm:text-lg">
+          <p className="mt-4 max-w-xl text-base leading-relaxed text-[#E4E4E7] sm:text-lg">
             {gymConfig.identity.heroDescription}
           </p>
 
           {/* Primary + Secondary Action Row */}
-          <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
+          <div className="mt-8 flex flex-wrap items-center gap-3">
             <button
               type="button"
               onClick={onBookTrialClick}
-              className="inline-flex min-h-[48px] cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-md bg-[#E11D48] px-7 py-3 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[#BE123C]"
+              className="inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-md bg-[#E11D48] px-7 py-3 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[#BE123C] sm:w-auto"
             >
               <span>Book Free Trial</span>
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -83,15 +89,25 @@ export function HeroSection({ onBookTrialClick }: HeroSectionProps) {
               href={whatsappUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex min-h-[48px] items-center justify-center gap-2 whitespace-nowrap rounded-md border border-[#3F3F46] bg-[#141417]/90 px-6 py-3 text-sm font-semibold text-[#FAFAFA] transition-colors duration-150 hover:border-[#71717A] hover:bg-[#1B1B20]"
+              className="inline-flex min-h-[48px] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-md border border-[#3F3F46] bg-[#141417]/90 px-5 py-3 text-sm font-semibold text-[#FAFAFA] transition-colors duration-150 hover:border-[#71717A] hover:bg-[#1B1B20] sm:flex-none"
             >
               <MessageCircle className="h-4 w-4 text-[#E11D48]" aria-hidden="true" />
               <span>WhatsApp {gymConfig.contact.phoneDisplay}</span>
             </a>
 
             <a
+              href={gymConfig.contact.instagramUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-[48px] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-md border border-[#3F3F46] bg-[#141417]/90 px-5 py-3 text-sm font-semibold text-[#FAFAFA] transition-colors duration-150 hover:border-[#E11D48] hover:bg-[#1B1B20] sm:flex-none"
+            >
+              <Instagram className="h-4 w-4 text-[#E11D48]" aria-hidden="true" />
+              <span>Follow on Instagram</span>
+            </a>
+
+            <a
               href={gymConfig.contact.phoneHref}
-              className="inline-flex min-h-[44px] items-center justify-center gap-2 whitespace-nowrap px-3 py-2 text-sm font-medium text-[#A1A1AA] transition-colors hover:text-[#FAFAFA] sm:ml-1"
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 whitespace-nowrap px-3 py-2 text-sm font-medium text-[#D4D4D8] transition-colors hover:text-[#FAFAFA]"
             >
               <Phone className="h-4 w-4" aria-hidden="true" />
               <span>Call Gym</span>
