@@ -1,11 +1,17 @@
 import { useState } from 'react';
+import { Lock } from 'lucide-react';
 import { gymConfig } from '../config/gymConfig';
 
+interface FooterProps {
+  onAdminLoginClick: () => void;
+}
+
 /**
- * Quiet, uncluttered footer mirroring core site links and exact gym contact details.
+ * Quiet, uncluttered footer mirroring core site links, exact gym contact details,
+ * and a small Admin Login link for gym management.
  * Adds bottom padding on mobile so the compact fixed action bar never covers text.
  */
-export function Footer() {
+export function Footer({ onAdminLoginClick }: FooterProps) {
   const [logoError, setLogoError] = useState(false);
   const year = new Date().getFullYear();
 
@@ -59,17 +65,33 @@ export function Footer() {
                 {item.label}
               </a>
             ))}
+            <a
+              href="#feedback"
+              className="whitespace-nowrap transition-colors hover:text-[#FAFAFA]"
+            >
+              Reviews
+            </a>
           </nav>
         </div>
 
-        <div className="mt-10 flex flex-col justify-between gap-2 border-t border-[#1E1E24] pt-6 text-xs text-[#71717A] sm:flex-row sm:items-center">
+        <div className="mt-10 flex flex-col justify-between gap-3 border-t border-[#1E1E24] pt-6 text-xs text-[#71717A] sm:flex-row sm:items-center">
           <p>
             © {year} {gymConfig.identity.name}. All rights reserved.
           </p>
-          <p className="tabular-nums">
-            Hours: {gymConfig.timings[0].shortHours} &amp;{' '}
-            {gymConfig.timings[1].shortHours}
-          </p>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+            <p className="tabular-nums">
+              Hours: {gymConfig.timings[0].shortHours} &amp;{' '}
+              {gymConfig.timings[1].shortHours}
+            </p>
+            <button
+              type="button"
+              onClick={onAdminLoginClick}
+              className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap text-xs font-medium text-[#71717A] transition-colors hover:text-[#FAFAFA]"
+            >
+              <Lock className="h-3 w-3" aria-hidden="true" />
+              <span>Admin Login</span>
+            </button>
+          </div>
         </div>
       </div>
     </footer>

@@ -168,6 +168,45 @@ export interface GymConfig {
     label: string;
     href: string;
   }>;
+  portal: {
+    /**
+     * Admin Panel 6-digit PIN (default: "432198").
+     * Update this value to change your Admin Login PIN.
+     */
+    adminPin: string;
+    /** Prefix for auto-generated member IDs (e.g., "TMG" -> TMG-101, TMG-104). */
+    memberIdPrefix: string;
+    /** Default trainer assigned when adding a new member. */
+    defaultTrainer: string;
+    /**
+     * Controls whether newly submitted member reviews publish immediately (false)
+     * or wait in the Admin Panel approval queue first (true).
+     * Can also be toggled live inside the Admin Panel.
+     */
+    requireReviewApproval: boolean;
+    /** Demo credentials shown on the Member Login modal for instant testing. */
+    demoLoginHint: {
+      memberId: string;
+      pin: string;
+    };
+    /** Default 7-day weekly workout split assigned to new members. */
+    defaultWorkoutSplit: Array<{
+      day: string;
+      focus: string;
+      notes: string;
+    }>;
+    /**
+     * OPTIONAL SUPABASE SYNC (free tier):
+     * Leave url & anonKey blank to use localStorage only.
+     * To sync reviews with Supabase, fill in your project URL and anon key
+     * (matching a table with columns: id, name, rating, goal, message, status, created_at).
+     */
+    supabase: {
+      url: string;
+      anonKey: string;
+      reviewsTable: string;
+    };
+  };
 }
 
 export const gymConfig: GymConfig = {
@@ -472,4 +511,29 @@ export const gymConfig: GymConfig = {
     { label: 'Trainers', href: '#trainers' },
     { label: 'Contact', href: '#contact' },
   ],
+
+  portal: {
+    adminPin: '432198',
+    memberIdPrefix: 'TMG',
+    defaultTrainer: 'Vicky',
+    requireReviewApproval: false,
+    demoLoginHint: {
+      memberId: 'TMG-101',
+      pin: '0001',
+    },
+    defaultWorkoutSplit: [
+      { day: 'Monday', focus: 'Chest & Triceps', notes: 'Barbell bench, incline press, cable pushdowns' },
+      { day: 'Tuesday', focus: 'Back & Biceps', notes: 'Pull-ups, seated rows, preacher curls' },
+      { day: 'Wednesday', focus: 'Legs & Core', notes: 'Smith squats, leg extensions, planks' },
+      { day: 'Thursday', focus: 'Shoulders & Traps', notes: 'Overhead press, lateral machine, shrugs' },
+      { day: 'Friday', focus: 'Arms & Conditioning', notes: 'Superset biceps/triceps + 15 min cardio' },
+      { day: 'Saturday', focus: 'Full Body / Weak Points', notes: 'Deadlifts, cable work, mobility' },
+      { day: 'Sunday', focus: 'Rest & Recovery', notes: 'Gym closed — walk, stretch & hydrate' },
+    ],
+    supabase: {
+      url: '',
+      anonKey: '',
+      reviewsTable: 'gym_reviews',
+    },
+  },
 };

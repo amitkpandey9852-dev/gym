@@ -26,6 +26,12 @@ interface TrialAndContactSectionProps {
   nameInputRef: RefObject<HTMLInputElement | null>;
   selectedPlanInterest: string;
   onClearPlanInterest: () => void;
+  onEnquirySubmitted?: (payload: {
+    name: string;
+    phone: string;
+    preferredTime: string;
+    planInterest?: string;
+  }) => void;
 }
 
 /**
@@ -36,6 +42,7 @@ export function TrialAndContactSection({
   nameInputRef,
   selectedPlanInterest,
   onClearPlanInterest,
+  onEnquirySubmitted,
 }: TrialAndContactSectionProps) {
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -82,6 +89,14 @@ export function TrialAndContactSection({
     setIsSubmitting(true);
     const messageText = formatTrialWhatsAppMessage(values);
     const whatsappUrl = buildWhatsAppUrl(messageText);
+
+    // Log enquiry into Admin Panel storage immediately
+    onEnquirySubmitted?.({
+      name: name.trim(),
+      phone: normalizeIndianPhone(phone),
+      preferredTime,
+      planInterest: selectedPlanInterest || undefined,
+    });
 
     const webhookResult = await submitToOptionalWebhook(values);
 

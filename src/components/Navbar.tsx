@@ -1,17 +1,21 @@
 import { useEffect, useState } from 'react';
-import { Menu, X } from 'lucide-react';
+import { Menu, User, X } from 'lucide-react';
 import { gymConfig } from '../config/gymConfig';
 
 interface NavbarProps {
   onBookTrialClick: () => void;
+  onMemberLoginClick: () => void;
 }
 
 /**
  * Top navigation bar following a clean three-zone layout:
- * Brand wordmark — single-line navigation links — primary Book Free Trial CTA.
+ * Brand wordmark — single-line navigation links — subtle Member Login + Book Free Trial CTA.
  * Collapses cleanly into a mobile navigation drawer on small screens.
  */
-export function Navbar({ onBookTrialClick }: NavbarProps) {
+export function Navbar({
+  onBookTrialClick,
+  onMemberLoginClick,
+}: NavbarProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [logoError, setLogoError] = useState(false);
 
@@ -30,9 +34,14 @@ export function Navbar({ onBookTrialClick }: NavbarProps) {
     onBookTrialClick();
   };
 
+  const handleMobileMemberLoginClick = () => {
+    setMobileOpen(false);
+    onMemberLoginClick();
+  };
+
   return (
     <header className="sticky top-0 z-40 h-14 w-full border-b border-[#27272E] bg-[#0A0A0B]/95 backdrop-blur-md">
-      <div className="mx-auto flex h-full max-w-6xl items-center justify-between gap-8 px-4 sm:px-6">
+      <div className="mx-auto flex h-full max-w-6xl items-center justify-between gap-6 px-4 sm:px-6">
         {/* Zone 1: Brand logo & single-line wordmark */}
         <a
           href="#top"
@@ -55,7 +64,7 @@ export function Navbar({ onBookTrialClick }: NavbarProps) {
         {/* Zone 2: Concise single-line desktop links */}
         <nav
           aria-label="Primary navigation"
-          className="hidden items-center gap-7 md:flex"
+          className="hidden items-center gap-6 lg:gap-7 md:flex"
         >
           {gymConfig.navigation.map((item) => (
             <a
@@ -68,8 +77,17 @@ export function Navbar({ onBookTrialClick }: NavbarProps) {
           ))}
         </nav>
 
-        {/* Zone 3: Single primary CTA + mobile drawer toggle */}
-        <div className="flex shrink-0 items-center gap-3">
+        {/* Zone 3: Subtle Member Login + single primary CTA + mobile drawer toggle */}
+        <div className="flex shrink-0 items-center gap-2.5">
+          <button
+            type="button"
+            onClick={onMemberLoginClick}
+            className="hidden min-h-[38px] shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-[#27272E] bg-[#141417] px-3 py-2 text-xs font-medium text-[#D4D4D8] transition-colors duration-150 hover:border-[#3F3F46] hover:text-[#FAFAFA] sm:inline-flex"
+          >
+            <User className="h-3.5 w-3.5 text-[#A1A1AA]" aria-hidden="true" />
+            <span>Member Login</span>
+          </button>
+
           <button
             type="button"
             onClick={onBookTrialClick}
@@ -109,7 +127,15 @@ export function Navbar({ onBookTrialClick }: NavbarProps) {
               </a>
             ))}
           </nav>
-          <div className="mt-4">
+          <div className="mt-4 flex flex-col gap-2.5">
+            <button
+              type="button"
+              onClick={handleMobileMemberLoginClick}
+              className="flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-md border border-[#3F3F46] bg-[#141417] px-5 py-2.5 text-sm font-semibold text-[#FAFAFA] transition-colors hover:border-[#71717A]"
+            >
+              <User className="h-4 w-4 text-[#A1A1AA]" aria-hidden="true" />
+              <span>Member Login</span>
+            </button>
             <button
               type="button"
               onClick={handleMobileTrialClick}
