@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { gymConfig } from '../config/gymConfig';
 import { normalizeIndianPhone } from './enquiry';
 
@@ -134,6 +134,28 @@ export function getMemberPin(phone: string): string {
   return clean.slice(-4);
 }
 
+/** Matches a member from a list using Member ID or 10-digit phone + 4-digit PIN. */
+export function findMatchingMember(
+  list: GymMember[],
+  identifier: string,
+  pin: string
+): GymMember | null {
+  const trimmedId = identifier.trim().toUpperCase();
+  const cleanPhone = normalizeIndianPhone(identifier);
+  const cleanPin = pin.replace(/\D/g, '').trim();
+
+  if (!trimmedId || cleanPin.length !== 4) return null;
+
+  return (
+    list.find((m) => {
+      const idMatches = m.id.toUpperCase() === trimmedId;
+      const phoneMatches = cleanPhone.length === 10 && m.phone === cleanPhone;
+      const pinMatches = getMemberPin(m.phone) === cleanPin;
+      return (idMatches || phoneMatches) && pinMatches;
+    }) ?? null
+  );
+}
+
 /** Generates the next sequential Member ID (e.g., TMG-104). */
 export function generateNextMemberId(existing: GymMember[]): string {
   const prefix = gymConfig.portal.memberIdPrefix;
@@ -211,78 +233,228 @@ function writeStorage<T>(key: string, value: T): void {
   }
 }
 
-/** Optional Supabase REST sync for member reviews when configured in gymConfig.ts. */
-async function syncReviewToSupabase(review: MemberReviewRecord): Promise<void> {
-  const { url, anonKey, reviewsTable } = gymConfig.portal.supabase;
-  if (!url.trim() || !anonKey.trim()) return;
+// ============================================================================
+// SUPABASE REST SYNC LAYER
+// ============================================================================
 
-  try {
-    const baseUrl = url.replace(/\/+$/, '');
-    await fetch(`${baseUrl}/rest/v1/${reviewsTable}`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        apikey: anonKey,
-        Authorization: `Bearer ${anonKey}`,
-        Prefer: 'return=minimal',
-      },
-      body: JSON.stringify({
-        id: review.id,
-        name: review.name,
-        rating: review.rating,
-        goal: review.goal,
-        message: review.message,
-        status: review.status,
-        created_at: review.createdAt,
-      }),
-    });
-  } catch {
-    // localStorage remains the resilient primary store if network/Supabase fails
-  }
+interface SupabaseMemberRow {
+  id: string;
+  name: string;
+  phone: string;
+  plan: MembershipPlanType;
+  start_date: string;
+  expiry_date: string;
+  fee_status: FeeStatus;
+  trainer: string;
+  workout_split: WorkoutDaySplit[] | null;
 }
 
-async function fetchReviewsFromSupabase(): Promise<MemberReviewRecord[] | null> {
-  const { url, anonKey, reviewsTable } = gymConfig.portal.supabase;
-  if (!url.trim() || !anonKey.trim()) return null;
+interface SupabaseEnquiryRow {
+  id: string;
+  name: string;
+  phone: string;
+  preferred_time: string;
+  plan_interest: string | null;
+  status: EnquiryStatus;
+  created_at: string;
+}
+
+interface SupabaseReviewRow {
+  id: string;
+  name: string;
+  rating: number;
+  goal: string;
+  message: string;
+  status: ReviewModerationStatus;
+  created_at: string;
+}
+
+function getSupabaseConfig() {
+  const url = (
+    (import.meta.env.VITE_SUPABASE_URL as string | undefined) ||
+    gymConfig.portal.supabase.url
+  )
+    .trim()
+    .replace(/\/+$/, '');
+
+  const apiKey = (
+    (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) ||
+    gymConfig.portal.supabase.anonKey
+  ).trim();
+
+  return {
+    enabled: Boolean(url && apiKey),
+    url,
+    apiKey,
+    membersTable: gymConfig.portal.supabase.membersTable || 'gym_members',
+    enquiriesTable: gymConfig.portal.supabase.enquiriesTable || 'gym_enquiries',
+    reviewsTable: gymConfig.portal.supabase.reviewsTable || 'gym_reviews',
+  };
+}
+
+/**
+ * Builds PostgREST headers properly for both JWT anon keys (apikey + Bearer)
+ * and opaque `sb_publishable_...` keys (apikey only).
+ */
+function buildSupabaseHeaders(
+  apiKey: string,
+  extra: Record<string, string> = {}
+): Record<string, string> {
+  const headers: Record<string, string> = {
+    apikey: apiKey,
+    ...extra,
+  };
+  const isJwtKey =
+    !apiKey.startsWith('sb_publishable_') && apiKey.split('.').length === 3;
+  if (isJwtKey) {
+    headers.Authorization = `Bearer ${apiKey}`;
+  }
+  return headers;
+}
+
+function mapMemberToRow(member: GymMember): SupabaseMemberRow {
+  return {
+    id: member.id,
+    name: member.name,
+    phone: member.phone,
+    plan: member.plan,
+    start_date: member.startDate,
+    expiry_date: member.expiryDate,
+    fee_status: member.feeStatus,
+    trainer: member.trainer,
+    workout_split: member.workoutSplit,
+  };
+}
+
+function mapRowToMember(row: SupabaseMemberRow): GymMember {
+  return {
+    id: row.id,
+    name: row.name,
+    phone: normalizeIndianPhone(row.phone),
+    plan: row.plan,
+    startDate: row.start_date,
+    expiryDate: row.expiry_date,
+    feeStatus: row.fee_status,
+    trainer: row.trainer || gymConfig.portal.defaultTrainer,
+    workoutSplit:
+      Array.isArray(row.workout_split) && row.workout_split.length > 0
+        ? row.workout_split
+        : gymConfig.portal.defaultWorkoutSplit,
+  };
+}
+
+async function supabaseFetchRows<T>(
+  table: string,
+  orderedQuery: string
+): Promise<T[] | null> {
+  const cfg = getSupabaseConfig();
+  if (!cfg.enabled) return null;
 
   try {
-    const baseUrl = url.replace(/\/+$/, '');
-    const res = await fetch(
-      `${baseUrl}/rest/v1/${reviewsTable}?select=*&order=created_at.desc`,
-      {
-        headers: {
-          apikey: anonKey,
-          Authorization: `Bearer ${anonKey}`,
-        },
+    const res = await fetch(`${cfg.url}/rest/v1/${table}${orderedQuery}`, {
+      method: 'GET',
+      headers: buildSupabaseHeaders(cfg.apiKey),
+    });
+    if (res.ok) {
+      return (await res.json()) as T[];
+    }
+    // Fallback if a table was created without a `created_at` column
+    if (res.status === 400 && orderedQuery.includes('order=')) {
+      const fallbackRes = await fetch(`${cfg.url}/rest/v1/${table}?select=*`, {
+        method: 'GET',
+        headers: buildSupabaseHeaders(cfg.apiKey),
+      });
+      if (fallbackRes.ok) {
+        return (await fallbackRes.json()) as T[];
       }
-    );
-    if (!res.ok) return null;
-    const rows = (await res.json()) as Array<{
-      id: string;
-      name: string;
-      rating: number;
-      goal: string;
-      message: string;
-      status: ReviewModerationStatus;
-      created_at: string;
-    }>;
-    return rows.map((row) => ({
-      id: row.id,
-      name: row.name,
-      rating: row.rating,
-      goal: row.goal,
-      message: row.message,
-      status: row.status,
-      createdAt: row.created_at,
-    }));
+    }
+    return null;
   } catch {
     return null;
   }
 }
 
+async function supabaseMutate(
+  table: string,
+  method: 'POST' | 'PATCH' | 'DELETE',
+  query = '',
+  body?: unknown,
+  prefer = 'return=minimal'
+): Promise<boolean> {
+  const cfg = getSupabaseConfig();
+  if (!cfg.enabled) return false;
+
+  try {
+    const extraHeaders: Record<string, string> = { Prefer: prefer };
+    if (body !== undefined) {
+      extraHeaders['Content-Type'] = 'application/json';
+    }
+    const res = await fetch(`${cfg.url}/rest/v1/${table}${query}`, {
+      method,
+      headers: buildSupabaseHeaders(cfg.apiKey, extraHeaders),
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+async function fetchAllFromSupabase(): Promise<{
+  members: GymMember[] | null;
+  enquiries: TrialEnquiryRecord[] | null;
+  reviews: MemberReviewRecord[] | null;
+}> {
+  const cfg = getSupabaseConfig();
+  if (!cfg.enabled) {
+    return { members: null, enquiries: null, reviews: null };
+  }
+
+  const [memberRows, enquiryRows, reviewRows] = await Promise.all([
+    supabaseFetchRows<SupabaseMemberRow>(
+      cfg.membersTable,
+      '?select=*&order=created_at.desc'
+    ),
+    supabaseFetchRows<SupabaseEnquiryRow>(
+      cfg.enquiriesTable,
+      '?select=*&order=created_at.desc'
+    ),
+    supabaseFetchRows<SupabaseReviewRow>(
+      cfg.reviewsTable,
+      '?select=*&order=created_at.desc'
+    ),
+  ]);
+
+  return {
+    members: memberRows ? memberRows.map(mapRowToMember) : null,
+    enquiries: enquiryRows
+      ? enquiryRows.map((row) => ({
+          id: row.id,
+          name: row.name,
+          phone: normalizeIndianPhone(row.phone),
+          preferredTime: row.preferred_time,
+          planInterest: row.plan_interest ?? undefined,
+          status: row.status,
+          createdAt: row.created_at,
+        }))
+      : null,
+    reviews: reviewRows
+      ? reviewRows.map((row) => ({
+          id: row.id,
+          name: row.name,
+          rating: row.rating,
+          goal: row.goal,
+          message: row.message,
+          status: row.status,
+          createdAt: row.created_at,
+        }))
+      : null,
+  };
+}
+
 /**
- * Central reactive store backed by localStorage (plus optional Supabase sync
- * for reviews) powering the Feedback section, Member Portal, and Admin Panel.
+ * Central reactive store backed by Supabase cloud sync + localStorage cache
+ * powering the Feedback section, Member Portal, and Admin Panel across devices.
  */
 export function useGymStore() {
   const [members, setMembers] = useState<GymMember[]>(() => {
@@ -311,18 +483,75 @@ export function useGymStore() {
       )
   );
 
-  // Sync reviews from optional Supabase table on mount if configured
-  useEffect(() => {
-    let active = true;
-    fetchReviewsFromSupabase().then((remoteReviews) => {
-      if (!active || !remoteReviews) return;
-      setReviews(remoteReviews);
-      writeStorage(STORAGE_KEYS.reviews, remoteReviews);
-    });
-    return () => {
-      active = false;
-    };
+  // Refs keep latest snapshots accessible outside React state updaters so network writes fire exactly once
+  const membersRef = useRef<GymMember[]>(members);
+  membersRef.current = members;
+  const enquiriesRef = useRef<TrialEnquiryRecord[]>(enquiries);
+  enquiriesRef.current = enquiries;
+  const seededRemoteRef = useRef(false);
+
+  const refreshFromSupabase = useCallback(async (): Promise<{
+    members: GymMember[];
+  }> => {
+    const cfg = getSupabaseConfig();
+    if (!cfg.enabled) {
+      return { members: membersRef.current };
+    }
+
+    const remote = await fetchAllFromSupabase();
+    let resolvedMembers = membersRef.current;
+
+    if (remote.members !== null) {
+      if (remote.members.length > 0) {
+        resolvedMembers = remote.members;
+        setMembers(remote.members);
+        writeStorage(STORAGE_KEYS.members, remote.members);
+      } else if (!seededRemoteRef.current) {
+        // Fresh empty Supabase table — seed demo accounts once so TMG-101 works everywhere
+        seededRemoteRef.current = true;
+        const defaults = createDefaultMembers();
+        const seeded = await supabaseMutate(
+          cfg.membersTable,
+          'POST',
+          '',
+          defaults.map(mapMemberToRow),
+          'resolution=ignore-duplicates,return=minimal'
+        );
+        if (seeded) {
+          resolvedMembers = defaults;
+          setMembers(defaults);
+          writeStorage(STORAGE_KEYS.members, defaults);
+        }
+      }
+    }
+
+    if (remote.enquiries !== null) {
+      setEnquiries(remote.enquiries);
+      writeStorage(STORAGE_KEYS.enquiries, remote.enquiries);
+    }
+
+    if (remote.reviews !== null) {
+      setReviews(remote.reviews);
+      writeStorage(STORAGE_KEYS.reviews, remote.reviews);
+    }
+
+    return { members: resolvedMembers };
   }, []);
+
+  // Hydrate from Supabase on initial mount and whenever the browser tab regains focus
+  useEffect(() => {
+    void refreshFromSupabase();
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void refreshFromSupabase();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [refreshFromSupabase]);
 
   const persistMembers = useCallback(
     (updater: (prev: GymMember[]) => GymMember[]) => {
@@ -347,43 +576,47 @@ export function useGymStore() {
       const cleanPhone = normalizeIndianPhone(input.phone);
       const months = getPlanMonths(input.plan);
       const expiryDate = addMonthsToIsoDate(input.startDate, months);
+      const cfg = getSupabaseConfig();
 
-      let created: GymMember | null = null;
-      persistMembers((prev) => {
-        const newMember: GymMember = {
-          id: generateNextMemberId(prev),
-          name: input.name.trim(),
-          phone: cleanPhone,
-          plan: input.plan,
-          startDate: input.startDate,
-          expiryDate,
-          feeStatus: input.feeStatus,
-          trainer: input.trainer.trim() || gymConfig.portal.defaultTrainer,
-          workoutSplit: gymConfig.portal.defaultWorkoutSplit,
-        };
-        created = newMember;
-        return [newMember, ...prev];
-      });
+      const newMember: GymMember = {
+        id: generateNextMemberId(membersRef.current),
+        name: input.name.trim(),
+        phone: cleanPhone,
+        plan: input.plan,
+        startDate: input.startDate,
+        expiryDate,
+        feeStatus: input.feeStatus,
+        trainer: input.trainer.trim() || gymConfig.portal.defaultTrainer,
+        workoutSplit: gymConfig.portal.defaultWorkoutSplit,
+      };
 
-      return (
-        created ?? {
-          id: generateNextMemberId(members),
-          name: input.name.trim(),
-          phone: cleanPhone,
-          plan: input.plan,
-          startDate: input.startDate,
-          expiryDate,
-          feeStatus: input.feeStatus,
-          trainer: input.trainer.trim() || gymConfig.portal.defaultTrainer,
-          workoutSplit: gymConfig.portal.defaultWorkoutSplit,
-        }
+      persistMembers((prev) => [newMember, ...prev]);
+      void supabaseMutate(
+        cfg.membersTable,
+        'POST',
+        '',
+        mapMemberToRow(newMember),
+        'resolution=merge-duplicates,return=minimal'
       );
+
+      return newMember;
     },
-    [members, persistMembers]
+    [persistMembers]
   );
 
   const updateMember = useCallback(
     (id: string, patch: Partial<Omit<GymMember, 'id'>>) => {
+      const cfg = getSupabaseConfig();
+      const dbPatch: Record<string, unknown> = {};
+      if (patch.name !== undefined) dbPatch.name = patch.name;
+      if (patch.phone !== undefined) dbPatch.phone = normalizeIndianPhone(patch.phone);
+      if (patch.plan !== undefined) dbPatch.plan = patch.plan;
+      if (patch.startDate !== undefined) dbPatch.start_date = patch.startDate;
+      if (patch.expiryDate !== undefined) dbPatch.expiry_date = patch.expiryDate;
+      if (patch.feeStatus !== undefined) dbPatch.fee_status = patch.feeStatus;
+      if (patch.trainer !== undefined) dbPatch.trainer = patch.trainer;
+      if (patch.workoutSplit !== undefined) dbPatch.workout_split = patch.workoutSplit;
+
       persistMembers((prev) =>
         prev.map((m) =>
           m.id === id
@@ -395,30 +628,57 @@ export function useGymStore() {
             : m
         )
       );
+
+      if (Object.keys(dbPatch).length > 0) {
+        void supabaseMutate(
+          cfg.membersTable,
+          'PATCH',
+          `?id=eq.${encodeURIComponent(id)}`,
+          dbPatch
+        );
+      }
     },
     [persistMembers]
   );
 
   const renewMember = useCallback(
     (id: string, months: 1 | 3 | 12) => {
+      const target = membersRef.current.find((m) => m.id === id);
+      if (!target) return;
+
       const plan: MembershipPlanType =
         months === 12 ? 'Yearly' : months === 3 ? 'Quarterly' : 'Monthly';
       const todayIso = toIsoDate(new Date());
+      const { remainingDays } = getMembershipStatus(target.expiryDate);
+      const baseDate = remainingDays >= 0 ? target.expiryDate : todayIso;
+      const nextExpiry = addMonthsToIsoDate(baseDate, months);
+      const nextStart = remainingDays < 0 ? todayIso : target.startDate;
 
       persistMembers((prev) =>
-        prev.map((m) => {
-          if (m.id !== id) return m;
-          const { remainingDays } = getMembershipStatus(m.expiryDate);
-          const baseDate = remainingDays >= 0 ? m.expiryDate : todayIso;
-          const nextExpiry = addMonthsToIsoDate(baseDate, months);
-          return {
-            ...m,
-            plan,
-            startDate: remainingDays < 0 ? todayIso : m.startDate,
-            expiryDate: nextExpiry,
-            feeStatus: 'Paid',
-          };
-        })
+        prev.map((m) =>
+          m.id === id
+            ? {
+                ...m,
+                plan,
+                startDate: nextStart,
+                expiryDate: nextExpiry,
+                feeStatus: 'Paid',
+              }
+            : m
+        )
+      );
+
+      const cfg = getSupabaseConfig();
+      void supabaseMutate(
+        cfg.membersTable,
+        'PATCH',
+        `?id=eq.${encodeURIComponent(id)}`,
+        {
+          plan,
+          start_date: nextStart,
+          expiry_date: nextExpiry,
+          fee_status: 'Paid',
+        }
       );
     },
     [persistMembers]
@@ -426,12 +686,20 @@ export function useGymStore() {
 
   const toggleMemberFeeStatus = useCallback(
     (id: string) => {
+      const target = membersRef.current.find((m) => m.id === id);
+      if (!target) return;
+      const nextFee: FeeStatus = target.feeStatus === 'Paid' ? 'Pending' : 'Paid';
+
       persistMembers((prev) =>
-        prev.map((m) =>
-          m.id === id
-            ? { ...m, feeStatus: m.feeStatus === 'Paid' ? 'Pending' : 'Paid' }
-            : m
-        )
+        prev.map((m) => (m.id === id ? { ...m, feeStatus: nextFee } : m))
+      );
+
+      const cfg = getSupabaseConfig();
+      void supabaseMutate(
+        cfg.membersTable,
+        'PATCH',
+        `?id=eq.${encodeURIComponent(id)}`,
+        { fee_status: nextFee }
       );
     },
     [persistMembers]
@@ -439,29 +707,21 @@ export function useGymStore() {
 
   const deleteMember = useCallback(
     (id: string) => {
+      const cfg = getSupabaseConfig();
       persistMembers((prev) => prev.filter((m) => m.id !== id));
+      void supabaseMutate(
+        cfg.membersTable,
+        'DELETE',
+        `?id=eq.${encodeURIComponent(id)}`
+      );
     },
     [persistMembers]
   );
 
   const authenticateMember = useCallback(
-    (identifier: string, pin: string): GymMember | null => {
-      const trimmedId = identifier.trim().toUpperCase();
-      const cleanPhone = normalizeIndianPhone(identifier);
-      const cleanPin = pin.replace(/\D/g, '').trim();
-
-      if (!trimmedId || cleanPin.length !== 4) return null;
-
-      return (
-        members.find((m) => {
-          const idMatches = m.id.toUpperCase() === trimmedId;
-          const phoneMatches = cleanPhone.length === 10 && m.phone === cleanPhone;
-          const pinMatches = getMemberPin(m.phone) === cleanPin;
-          return (idMatches || phoneMatches) && pinMatches;
-        }) ?? null
-      );
-    },
-    [members]
+    (identifier: string, pin: string): GymMember | null =>
+      findMatchingMember(membersRef.current, identifier, pin),
+    []
   );
 
   const addEnquiry = useCallback(
@@ -471,6 +731,7 @@ export function useGymStore() {
       preferredTime: string;
       planInterest?: string;
     }) => {
+      const cfg = getSupabaseConfig();
       const record: TrialEnquiryRecord = {
         id: `ENQ-${Date.now().toString(36).toUpperCase()}`,
         name: input.name.trim(),
@@ -485,29 +746,55 @@ export function useGymStore() {
         writeStorage(STORAGE_KEYS.enquiries, next);
         return next;
       });
+      void supabaseMutate(cfg.enquiriesTable, 'POST', '', {
+        id: record.id,
+        name: record.name,
+        phone: record.phone,
+        preferred_time: record.preferredTime,
+        plan_interest: record.planInterest ?? null,
+        status: record.status,
+        created_at: record.createdAt,
+      });
       return record;
     },
     []
   );
 
   const toggleEnquiryStatus = useCallback((id: string) => {
+    const target = enquiriesRef.current.find((e) => e.id === id);
+    if (!target) return;
+    const nextStatus: EnquiryStatus =
+      target.status === 'New' ? 'Contacted' : 'New';
+
     setEnquiries((prev) => {
       const next: TrialEnquiryRecord[] = prev.map((e) =>
-        e.id === id
-          ? { ...e, status: e.status === 'New' ? 'Contacted' : 'New' }
-          : e
+        e.id === id ? { ...e, status: nextStatus } : e
       );
       writeStorage(STORAGE_KEYS.enquiries, next);
       return next;
     });
+
+    const cfg = getSupabaseConfig();
+    void supabaseMutate(
+      cfg.enquiriesTable,
+      'PATCH',
+      `?id=eq.${encodeURIComponent(id)}`,
+      { status: nextStatus }
+    );
   }, []);
 
   const deleteEnquiry = useCallback((id: string) => {
+    const cfg = getSupabaseConfig();
     setEnquiries((prev) => {
       const next = prev.filter((e) => e.id !== id);
       writeStorage(STORAGE_KEYS.enquiries, next);
       return next;
     });
+    void supabaseMutate(
+      cfg.enquiriesTable,
+      'DELETE',
+      `?id=eq.${encodeURIComponent(id)}`
+    );
   }, []);
 
   const submitReview = useCallback(
@@ -517,6 +804,7 @@ export function useGymStore() {
       goal: string;
       message: string;
     }): MemberReviewRecord => {
+      const cfg = getSupabaseConfig();
       const record: MemberReviewRecord = {
         id: `REV-${Date.now().toString(36).toUpperCase()}`,
         name: input.name.trim(),
@@ -531,7 +819,15 @@ export function useGymStore() {
         writeStorage(STORAGE_KEYS.reviews, next);
         return next;
       });
-      void syncReviewToSupabase(record);
+      void supabaseMutate(cfg.reviewsTable, 'POST', '', {
+        id: record.id,
+        name: record.name,
+        rating: record.rating,
+        goal: record.goal,
+        message: record.message,
+        status: record.status,
+        created_at: record.createdAt,
+      });
       return record;
     },
     [requireReviewApproval]
@@ -539,21 +835,34 @@ export function useGymStore() {
 
   const updateReviewStatus = useCallback(
     (id: string, status: ReviewModerationStatus) => {
+      const cfg = getSupabaseConfig();
       setReviews((prev) => {
         const next = prev.map((r) => (r.id === id ? { ...r, status } : r));
         writeStorage(STORAGE_KEYS.reviews, next);
         return next;
       });
+      void supabaseMutate(
+        cfg.reviewsTable,
+        'PATCH',
+        `?id=eq.${encodeURIComponent(id)}`,
+        { status }
+      );
     },
     []
   );
 
   const deleteReview = useCallback((id: string) => {
+    const cfg = getSupabaseConfig();
     setReviews((prev) => {
       const next = prev.filter((r) => r.id !== id);
       writeStorage(STORAGE_KEYS.reviews, next);
       return next;
     });
+    void supabaseMutate(
+      cfg.reviewsTable,
+      'DELETE',
+      `?id=eq.${encodeURIComponent(id)}`
+    );
   }, []);
 
   const setRequireReviewApproval = useCallback((nextValue: boolean) => {
@@ -566,6 +875,7 @@ export function useGymStore() {
     enquiries,
     reviews,
     requireReviewApproval,
+    refreshFromSupabase,
     addMember,
     updateMember,
     renewMember,

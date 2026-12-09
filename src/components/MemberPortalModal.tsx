@@ -16,6 +16,7 @@ import {
 import { gymConfig } from '../config/gymConfig';
 import { buildWhatsAppUrl } from '../utils/enquiry';
 import {
+  findMatchingMember,
   formatDisplayDate,
   getMembershipStatus,
   type GymMember,
@@ -27,6 +28,7 @@ interface MemberPortalModalProps {
   onClose: () => void;
   members: GymMember[];
   authenticateMember: GymStore['authenticateMember'];
+  refreshFromSupabase: GymStore['refreshFromSupabase'];
 }
 
 const WEEKDAY_NAMES = [
@@ -49,10 +51,12 @@ export function MemberPortalModal({
   onClose,
   members,
   authenticateMember,
+  refreshFromSupabase,
 }: MemberPortalModalProps) {
   const [identifier, setIdentifier] = useState('');
   const [pin, setPin] = useState('');
   const [loginError, setLoginError] = useState('');
+  const [isChecking, setIsChecking] = useState(false);
   const [loggedInMemberId, setLoggedInMemberId] = useState<string | null>(null);
 
   // Look up member live from store so admin edits/renewals appear immediately
@@ -80,7 +84,7 @@ export function MemberPortalModal({
 
   const todayName = WEEKDAY_NAMES[new Date().getDay()];
 
-  const handleLoginSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleLoginSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setLoginError('');
 
@@ -94,7 +98,14 @@ export function MemberPortalModal({
       return;
     }
 
-    const found = authenticateMember(identifier, cleanPin);
+    let found = authenticateMember(identifier, cleanPin);
+    if (!found) {
+      setIsChecking(true);
+      const { members: freshMembers } = await refreshFromSupabase();
+      found = findMatchingMember(freshMembers, identifier, cleanPin);
+      setIsChecking(false);
+    }
+
     if (!found) {
       setLoginError(
         'No matching member found. Check your Member ID / phone number and 4-digit PIN.'
@@ -106,13 +117,19 @@ export function MemberPortalModal({
     setLoginError('');
   };
 
-  const handleUseDemo = () => {
+  const handleUseDemo = async () => {
     const demoId = gymConfig.portal.demoLoginHint.memberId;
     const demoPin = gymConfig.portal.demoLoginHint.pin;
     setIdentifier(demoId);
     setPin(demoPin);
     setLoginError('');
-    const found = authenticateMember(demoId, demoPin);
+    let found = authenticateMember(demoId, demoPin);
+    if (!found) {
+      setIsChecking(true);
+      const { members: freshMembers } = await refreshFromSupabase();
+      found = findMatchingMember(freshMembers, demoId, demoPin);
+      setIsChecking(false);
+    }
     if (found) {
       setLoggedInMemberId(found.id);
     }
@@ -462,9 +479,10 @@ export function MemberPortalModal({
 
               <button
                 type="submit"
-                className="flex min-h-[46px] w-full cursor-pointer items-center justify-center rounded-md bg-[#E11D48] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#BE123C]"
+                disabled={isChecking}
+                className="flex min-h-[46px] w-full cursor-pointer items-center justify-center rounded-md bg-[#E11D48] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#BE123C] disabled:cursor-not-allowed disabled:opacity-60"
               >
-                Access Member Dashboard
+                {isChecking ? 'Verifying Member...' : 'Access Member Dashboard'}
               </button>
 
               {/* Demo login hint */}

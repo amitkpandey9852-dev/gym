@@ -49,7 +49,10 @@ export default function App() {
     <div className="min-h-screen bg-[#0A0A0B] text-[#FAFAFA]">
       <Navbar
         onBookTrialClick={scrollToTrialForm}
-        onMemberLoginClick={() => setMemberPortalOpen(true)}
+        onMemberLoginClick={() => {
+          void gymStore.refreshFromSupabase();
+          setMemberPortalOpen(true);
+        }}
       />
 
       <main>
@@ -72,7 +75,12 @@ export default function App() {
         />
       </main>
 
-      <Footer onAdminLoginClick={() => setAdminPortalOpen(true)} />
+      <Footer
+        onAdminLoginClick={() => {
+          void gymStore.refreshFromSupabase();
+          setAdminPortalOpen(true);
+        }}
+      />
       <MobileActionBar onBookTrialClick={scrollToTrialForm} />
 
       <MemberPortalModal
@@ -80,6 +88,7 @@ export default function App() {
         onClose={() => setMemberPortalOpen(false)}
         members={gymStore.members}
         authenticateMember={gymStore.authenticateMember}
+        refreshFromSupabase={gymStore.refreshFromSupabase}
       />
 
       <AdminPortalModal

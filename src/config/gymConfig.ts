@@ -207,14 +207,15 @@ export interface GymConfig {
       notes: string;
     }>;
     /**
-     * OPTIONAL SUPABASE SYNC (free tier):
+     * SUPABASE CLOUD SYNC:
      * Leave url & anonKey blank to use localStorage only.
-     * To sync reviews with Supabase, fill in your project URL and anon key
-     * (matching a table with columns: id, name, rating, goal, message, status, created_at).
+     * Supports both Supabase Publishable Keys (sb_publishable_...) and legacy anon JWT keys.
      */
     supabase: {
       url: string;
       anonKey: string;
+      membersTable: string;
+      enquiriesTable: string;
       reviewsTable: string;
     };
   };
@@ -551,8 +552,11 @@ export const gymConfig: GymConfig = {
       { day: 'Sunday', focus: 'Rest & Recovery', notes: 'Gym closed — walk, stretch & hydrate' },
     ],
     supabase: {
-      url: '',
-      anonKey: '',
+      url: 'https://rpydehisfbkfpuydwcek.supabase.co',
+      anonKey:
+        'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJweWRlaGlzZmJrZnB1eWR3Y2VrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY3NTIzOTQsImV4cCI6MjExMjMyODM5NH0.HyNidkf3y75lgStHEBJawlCf588iHpAFb2YpHecns80',
+      membersTable: 'gym_members',
+      enquiriesTable: 'gym_enquiries',
       reviewsTable: 'gym_reviews',
     },
   },
